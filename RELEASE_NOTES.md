@@ -1,27 +1,32 @@
-# FreeRemoteDesktop v0.3.0 — Developer preview
+# FreeRemoteDesktop v0.4.0 — Durable Local Engineering Preview
 
-New in v0.3.0:
-- Local zero-additional-inference engineering CLI (`frd.py`) with explicit
-  permission-gated recipes, offline scheduling and local job receipts.
-- Local retrieval tools: `search_text` and `read_lines`, bounded and scoped
-  to an approved workspace for context-efficient MCP usage.
-- Studio: optional local Ollama chat UI, proposed action approval, private screen
-  preview and browser inspection panel. Designed for local-only access.
-- Official Secure MCP Tunnel onboarding helper for eligible ChatGPT accounts.
-- Additional tests for offline jobs, retrieval, Studio agent flow and local HTTP
-  security protections.
+MIT-licensed, self-hosted MCP desktop tools with persistent, user-controlled
+local engineering execution.
 
-**Developer preview only.** The local Studio has passed mock-model automation tests and a live basic
-response using Ollama qwen2.5-coder:1.5b; tool-calling quality on such a tiny
-model remains limited and is not comparable to Codex. A local model is installed on the reference machine, but OpenAI Secure MCP
-Tunnel is not yet authenticated. Claude
-Desktop GUI installation, browser Chromium on macOS/Linux and live GUI input and end-to-end
-remote ChatGPT/Claude control are not yet verified.
+## Verified
+- SQLite durable task queue with idempotent submission, task history, and recovery.
+- One-time local approvals for model-requested writes; crash-safe checkpoints
+  prevent ambiguous write replay.
+- Local Ollama Qwen2.5-Coder 1.5B task completed and retained its result;
+  zero paid cloud inference requests were used in this test.
+- Zero-model-call Git status recipe completed from the durable task queue.
+- Studio queue UI, local API endpoints and user-scope launch script.
+- Windows Chromium/Chrome headless browser navigation and screenshot; desktop
+  screenshot capability tested without distributing the image.
+- Official OpenAI tunnel-client installed after SHA-256 verification;
+  helper handles local setup, but no tunnel credentials are present.
+- New scoped MCP read tools for task monitoring and disabled-by-default queue submission.
+- Multi-platform CI covers queue recovery, crash safety, Studio endpoints, and
+  tampered-release rejection.
 
-This release cannot bypass hosted chatbot usage limitations or guarantee
-token-free AI reasoning. The included deterministic workflows make zero model
-calls, while an optional local model may perform inference without paid APIs.
+## Scope and limitations
+This remains a **developer preview**, not a secure publicly hosted remote-desktop
+service. Full ChatGPT/Claude cloud connectivity requires user-owned credentials,
+eligible chat platform permissions, and further security validation.
+It does not bypass or erase hosted ChatGPT/Claude usage limits. Local models use
+computational tokens and electricity despite no paid API inference charges.
+Unattended end-to-end engineering quality is not equivalent to Codex and is not
+claimed to be.
 
-Live Windows verification: headless Google Chrome navigated to the allowlisted
-example.com page, returning title and body text. Local Ollama model responded
-successfully to a simple chat prompt. Full autonomous coding benchmarks remain open.
+Use approved workspaces, keep dangerous capabilities disabled by default,
+and install only from the official source.

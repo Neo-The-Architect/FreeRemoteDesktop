@@ -49,5 +49,60 @@ el('browserBtn').onclick=async()=>{
  try{const r=await request('/api/browser',{operation:'browser_navigate',url});
  log('system',JSON.stringify(r).slice(0,12000));}catch(e){log('system','Browser: '+e.message);}
 };
-el('refresh').onclick=boot;boot();
+
+async function refreshTasks(){
+ if(!token)return;
+ try{
+  const r=await fetch('/api/tasks',{headers:{'X-FRD-Session':token}});
+  const x=await r.json();
+  if(!r.ok)throw Error(x.error||'Queue unavailable');
+  const panel=el('taskList');panel.replaceChildren();
+  if(!(x.tasks||[]).length){const p=document.createElement('p');p.className='hint';p.textContent='No tasks yet.';panel.append(p);return;}
+  for(const task of x.tasks){
+   const card=document.createElement('article');card.className='task-card';
+   const title=document.createElement('div');title.className='task-title';
+   title.textContent=(task.kind==='recipe'?task.recipe:'Local agent')+' · '+task.state;
+   const meta=document.createElement('small');meta.textContent='ID '+task.id.slice(0,8)+' · '+task.model_calls+' model calls';
+   card.append(title,meta);
+   if(task.output){const report=document.createElement('p');report.textContent=task.output.slice(0,260);card.append(report);}
+   if(task.pending&&task.state==='waiting_approval'){
+    const req=document.createElement('code');req.textContent=task.pending.name+' '+JSON.stringify(task.pending.arguments).slice(0,420);card.append(req);
+    const actions=document.createElement('div');actions.className='task-actions';
+    for(const grant of [true,false]){
+      const b=document.createElement('button');b.className=grant?'accept':'reject';
+      b.textContent=grant?'Approve once':'Deny';
+      b.onclick=async()=>{
+       if(grant&&!confirm('Allow this exact local tool action?\n\n'+req.textContent))return;
+       b.disabled=true;
+       try{await request('/api/tasks/approve',{id:task.id,grant});await refreshTasks();}
+       catch(e){log('system',e.message);await refreshTasks();}
+      };
+      actions.append(b);
+    }card.append(actions);
+   }
+   if(task.state==='queued'||task.state==='waiting_approval'){
+    const b=document.createElement('button');b.className='quiet task-cancel';b.textContent='Cancel';
+    b.onclick=async()=>{try{await request('/api/tasks/cancel',{id:task.id});await refreshTasks();}catch(e){log('system',e.message);}};
+    card.append(b);
+   }
+   panel.append(card);
+  }
+ }catch(e){el('taskList').textContent=e.message;}
+}
+el('queueAgent').onclick=async()=>{
+ const prompt=el('taskPrompt').value.trim(),workspace=el('workspace').value.trim(),model=el('model').value;
+ if(!workspace||!prompt||!model){log('system','Choose an approved workspace, a local model and a task objective.');return;}
+ if(!confirm('Queue local task for model '+model+' in:\n'+workspace+'\n\nTask:\n'+prompt))return;
+ el('queueAgent').disabled=true;
+ try{
+   const x=await request('/api/tasks/submit',{kind:'agent',workspace,prompt,model});
+   el('taskPrompt').value='';log('system','Durable task queued: '+x.id+'. It will run while Studio is open; local approvals still apply.');
+   await refreshTasks();
+ }catch(e){log('system',e.message);}
+ finally{el('queueAgent').disabled=false;}
+};
+el('refreshTasks').onclick=refreshTasks;
+setInterval(()=>{if(!document.hidden)refreshTasks();},3500);
+
+el('refresh').onclick=boot;boot().then(refreshTasks);
 })();

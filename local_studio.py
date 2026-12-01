@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse, base64, http.server, io, json, pathlib, secrets, threading, urllib.error, urllib.request, uuid
 from core import TOOLS, action, load, result
 from jobs import recipes, history
+from task_queue import submit as queue_submit, approve as queue_approve, cancel as queue_cancel, list_tasks as queue_list, run_one as queue_run_one, fetch as queue_fetch
 
 BASE=pathlib.Path(__file__).resolve().parent
 READ_TOOLS={"desktop_status","list_directory","read_text_file","read_lines",
@@ -158,6 +159,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path=="/api/bootstrap":
             self._write(200,{"token":self.token,"models":self.studio.available_models(),
                              "capabilities":load(),"recipes":recipes()["recipes"]})
+        elif self.path=="/api/tasks":
+            if not secrets.compare_digest(self.headers.get("X-FRD-Session",""),self.token):
+                return self._write(403,{"error":"Invalid local session"})
+            items=queue_list(30)
+            # Never return full prompts or stored conversation to the dashboard.
+            for item in items:
+                task=queue_fetch(item["id"])
+                item["output"]=(task.get("output") or "")[:1500]
+                item["pending"]=json.loads(task["pending"]) if task.get("pending") else None
+            self._write(200,{"tasks":items})
         elif self.path=="/api/screen":
             if not secrets.compare_digest(self.headers.get("X-FRD-Session",""),self.token):
                 return self._write(403,{"error":"Invalid local session"})
@@ -183,7 +194,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._write(413,{"error":"Request size rejected"})
             body=json.loads(self.rfile.read(size))
             if not isinstance(body,dict):raise ValueError("Expected JSON object")
-            if self.path=="/api/chat":
+            if self.path=="/api/tasks/submit":
+                kind=body.get("kind")
+                workspace=body.get("workspace")
+                if kind=="agent":
+                    task=queue_submit("agent",workspace,prompt=body.get("prompt"),
+                                      model=body.get("model"),key=body.get("key"))
+                elif kind=="recipe":
+                    task=queue_submit("recipe",workspace,recipe=body.get("recipe"),key=body.get("key"))
+                else:raise ValueError("Unknown task kind")
+                output={"id":task["id"],"state":task["state"]}
+            elif self.path=="/api/tasks/approve":
+                if not isinstance(body.get("grant"),bool):
+                    raise ValueError("Explicit boolean approval decision required")
+                task=queue_approve(body.get("id"),body["grant"])
+                output={"id":task["id"],"state":task["state"]}
+            elif self.path=="/api/tasks/cancel":
+                task=queue_cancel(body.get("id"))
+                output={"id":task["id"],"state":task["state"]}
+            elif self.path=="/api/chat":
                 output=self.studio.reply(body.get("message"),body.get("model"))
             elif self.path=="/api/approve":
                 output=self.studio.approve(body.get("id"))
@@ -209,8 +238,20 @@ def main():
     if not 1024<=a.port<=65535:raise SystemExit("Invalid port")
     Handler.port=a.port
     Handler.token=secrets.token_urlsafe(32)
+    # Studio-owned worker processes durable tasks while Studio is open.
+    # Queue remains on disk after restart; unapproved actions remain blocked.
+    stop_worker=threading.Event()
+    def worker_loop():
+        while not stop_worker.wait(1.0):
+            try: queue_run_one()
+            except Exception:
+                # A broken task should not terminate the Studio UI.
+                pass
+    worker=threading.Thread(target=worker_loop,daemon=True,name="frd-local-task-worker")
+    worker.start()
     with http.server.ThreadingHTTPServer(("127.0.0.1",a.port),Handler) as server:
         print(f"FreeRemoteDesktop Studio: http://127.0.0.1:{a.port}",flush=True)
         print("Local-only. Do not reverse proxy without independent authentication.",flush=True)
-        server.serve_forever()
+        try:server.serve_forever()
+        finally:stop_worker.set()
 if __name__=="__main__":main()

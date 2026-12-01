@@ -17,6 +17,8 @@ def defaults():
     return {"roots": [],
             "allow_write": False, "allow_shell": False, "allow_screen": False,
             "allow_gui": False, "allow_browser": False, "allow_jobs": False, "allow_test_execution": False,
+            "allow_local_agent": False,
+            "allow_remote_queue": False,
             "shell_commands": ["git status", "git diff", "git log", "python --version",
                                "node --version", "npm --version"],
             "browser_hosts": [], "max_file_bytes": MAX_TEXT}
@@ -64,6 +66,24 @@ def result(name, args):
         return {"content":[{"type":"text","text":str(e)}],"isError":True}
 
 def action(name: str, a: dict[str,Any], cfg: dict):
+    if name in {"queue_list","queue_status","queue_submit"}:
+        from task_queue import list_tasks,fetch,submit
+        if name=="queue_submit":
+            if not cfg.get("allow_remote_queue"):
+                raise PermissionError("Remote task submissions are disabled. Enable locally first.")
+            task=submit(a["kind"],a["workspace"],recipe=a.get("recipe"),prompt=a.get("prompt"),
+                        model=a.get("model"),key=a.get("key"))
+            return {"id":task["id"],"state":task["state"]}
+        if name=="queue_status":
+            t=fetch(a["id"])
+            authorized_path(t["workspace"],cfg)
+            return {k:t.get(k) for k in ("id","kind","state","model_calls","updated_at","output","error")}
+        visible=[]
+        for t in list_tasks(a.get("limit",20)):
+            try: authorized_path(t["workspace"],cfg)
+            except (PermissionError,ValueError):continue
+            visible.append({k:t.get(k) for k in ("id","kind","state","model_calls","updated_at")})
+        return {"tasks":visible}
     if name in {"read_lines","search_text"}:
         from retrieval import read_lines,search_text
         if name=="read_lines":return read_lines(a["path"],a["start"],a["end"],cfg)
@@ -71,10 +91,10 @@ def action(name: str, a: dict[str,Any], cfg: dict):
     if name in {"list_job_recipes","run_job","job_history"}:
         from jobs import run,history,recipes
         if name=="list_job_recipes":return recipes()
-        if name=="job_history":return history(a.get("limit",20))
+        if name=="job_history":return history(a.get("limit",20),cfg)
         return run(a["recipe"],a["workspace"],cfg)
     if name == "desktop_status":
-        return {"name":"FreeRemoteDesktop","version":"0.3.0","host":platform.node(),
+        return {"name":"FreeRemoteDesktop","version":"0.4.0","host":platform.node(),
                 "platform":platform.system(),"roots":cfg["roots"],
                 "capabilities":{k:v for k,v in cfg.items() if k.startswith("allow_")}}
     if name == "list_directory":
@@ -176,6 +196,16 @@ TOOLS=[
  tool("search_text","Search bounded project files locally and return concise line previews",
       {**PATH,"query":{"type":"string","minLength":2,"maxLength":200}},["path","query"]),
 
+ tool("queue_list","Read durable task states from currently approved workspaces",
+      {"limit":{"type":"integer","minimum":1,"maximum":100}}),
+ tool("queue_status","Read task result and progress, restricted to approved workspaces",
+      {"id":{"type":"string"}},["id"]),
+ tool("queue_submit","Submit a task to the local durable worker; requires allow_remote_queue and task permissions",
+      {"kind":{"type":"string","enum":["recipe","agent"]},
+       "workspace":{"type":"string"},"recipe":{"type":"string"},
+       "prompt":{"type":"string","maxLength":5000},
+       "model":{"type":"string"},"key":{"type":"string"}},
+       ["kind","workspace"],False),
  tool("list_job_recipes","List deterministic workflows that make zero model calls"),
  tool("run_job","Execute a locally approved, deterministic workspace workflow; requires allow_jobs",
       {"recipe":{"type":"string","enum":["git_status","git_diff_summary","python_compile","python_tests"]},

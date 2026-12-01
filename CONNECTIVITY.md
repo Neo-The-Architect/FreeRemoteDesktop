@@ -48,7 +48,7 @@ usage cannot switch itself to this local Studio.
 
 This keeps the desktop MCP server private and uses the official outbound tunnel.
 It is **not** an account-wide, free replacement for ChatGPT/Codex.
-As of November 2026, ChatGPT Pro custom MCP access is read/fetch only;
+As of December 2026, ChatGPT Pro custom MCP access is read/fetch only;
 full custom MCP write access requires an eligible Business or Enterprise/Edu
 workspace. Entitlements and policies can change.
 

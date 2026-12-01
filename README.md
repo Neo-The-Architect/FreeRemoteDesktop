@@ -8,7 +8,7 @@ It replaces metered third-party desktop execution with a local tool server. MIT 
 
 ## One-click Claude Desktop install (MCP Bundle)
 
-Build and install the `FreeRemoteDesktop-0.3.0.mcpb` bundle using `python pack_mcpb.py`.
+Build and install the `FreeRemoteDesktop-0.4.0.mcpb` bundle using `python pack_mcpb.py`.
 Choose this bundle from Claude Desktop's Extensions > Install Extension.
 Select your approved workspace when prompted. Requires an MCPB host supporting the
 UV runtime. This package does **not** embed Python; the host UV runtime manages it.
@@ -59,9 +59,6 @@ changes another agent's configuration.
 | search_text / read_lines | bounded and enabled within roots |
 | list_job_recipes / job_history | enabled |
 | run_job | requires local allow_jobs permission |
-| search_text / read_lines | enabled within roots and bounded |
-| list_job_recipes / job_history | enabled |
-| run_job | disabled; explicit local permission required |
 | write_text_file | disabled |
 | run_command | disabled; exact command allowlist |
 | capture_screen | disabled; requires Pillow |
@@ -105,6 +102,57 @@ This foreground scheduler runs until interrupted; it is *not* a persistent OS se
 No AI-generated changes or new instructions occur in offline mode. Workflow receipts
 are stored in `~/.freeremotedesktop/jobs.jsonl`.
 
+## Durable local engineering jobs (new in v0.4.0)
+
+A SQLite queue survives Studio restarts and can resume local work without
+reconstructing every step through a hosted chat. This is **not** background
+inference in ChatGPT; a worker must run on your computer.
+
+1. Open the local permission dashboard with \`python dashboard.py\`, select a
+   trusted project and opt in to **Offline local AI tasks** or **Deterministic jobs**.
+   Write, GUI and browser control remain disabled unless separately enabled.
+2. Start \`python start_studio.py start --open\` (or \`python local_studio.py\` for foreground mode). Open \`http://127.0.0.1:8899\` **on that computer**; mobile browsers cannot reach its localhost address.
+3. In **Resumable Local Tasks**, submit a task using an installed local model.
+   Studio starts a local worker while it is running; do not expose Studio publicly.
+4. Any action that modifies the computer pauses for a one-time local approval.
+   Rejected actions are reported to the model as denied.
+5. Close and restart Studio as needed: queued, completed and pending tasks are
+   stored in \`~/.freeremotedesktop/tasks.sqlite3\`.
+
+CLI commands for headless control:
+
+\`\`\`sh
+python queue_cli.py list
+python queue_cli.py submit-recipe git_status --workspace /your/project
+python queue_cli.py submit-agent "Inspect this repository and suggest tests" --workspace /your/project --model qwen2.5-coder:1.5b
+python queue_cli.py run-once
+python queue_cli.py worker --poll 2
+python queue_cli.py show TASK_ID
+python queue_cli.py events TASK_ID
+python queue_cli.py approve TASK_ID   # requires local APPROVE confirmation
+python queue_cli.py deny TASK_ID
+python queue_cli.py cancel TASK_ID
+\`\`\`
+
+MCP clients can call \`queue_list\` and \`queue_status\` as read-only tools.
+\`queue_submit\` is a write tool **disabled by default**, additionally requiring
+\`allow_remote_queue: true\` and the corresponding local task permissions.
+Hosted chat platforms may forbid write tools; no plugin can bypass their policies.
+Queue state is private to the local OS user and should be backed up or encrypted
+as needed. Never schedule unreviewed code in a sensitive workspace.
+
+## Official private ChatGPT tunnel
+
+\`\`\`sh
+python connect_chatgpt.py plan
+python connect_chatgpt.py install   # downloads official binary and verifies SHA-256
+\`\`\`
+
+An eligible user must create an OpenAI Platform tunnel and runtime key locally,
+then initialize, diagnose and run it with the documented commands. Do not paste
+keys into chats or open a public desktop TCP port. ChatGPT Pro currently limits
+custom MCP usage to read/fetch; secure private tunneling does not change that.
+
 ## Token-efficient MCP retrieval
 
 Use `search_text` to return up to 50 relevant line previews rather than entire files,
@@ -135,7 +183,7 @@ network controls, token rotation, TLS, abuse prevention, and an audit review.
 
 ## Security model
 
-No privileged agent, daemon, unattended background service, or public endpoint installed.
+No privileged service, login auto-start, or public endpoint is installed. The optional local Studio launcher runs a user-scope background process.
 Writes and control are opt-in. Protected filename/extension denylist, configured roots,
 output/timeout caps, command exact-match allowlist, explicit overwrite flag, and JSONL
 audit trail. These are protections, **not a sandbox**. Run under a low-privilege OS user.
@@ -152,7 +200,7 @@ MCP client -> STDIO transport -> policy-gated tools -> local computer
 
 ## Current release status
 
-**Developer preview v0.3.0; not ready for public production.** Remote authentication,
+**Developer preview v0.4.0; not ready for public production.** Remote authentication,
 visual UI, full screen-streaming, per-action approvals,
 machine-level integration tests, signed installers, packaging, cross-platform CI and
 public vulnerability review remain to be implemented and verified.
@@ -169,3 +217,21 @@ Install Ollama and a local tool-capable model, then run:
     python local_agent.py --model qwen2.5-coder:1.5b
 
 This uses local inference without paid API credentials. It does not bypass ChatGPT or Claude usage limits. Local models still process tokens on your CPU/GPU. The agent requires confirmation for every tool call and `--non-interactive` denies all tool actions. Small models are limited for complex engineering; production reliability is not established.
+
+### Safety and recoverability
+
+The queue maintains a write-ahead checkpoint for every explicitly approved
+file-changing tool action. If the process crashes during that action, automatic
+replay is **blocked** and manual reconciliation is required. Python tests are also
+never automatically retried after an ambiguous crash, because tests can have
+side effects. This favors safety over unattended retries. Local prompts and task
+results are stored in SQLite without application-level encryption; use OS disk
+protection and avoid sensitive inputs.
+
+## Tunnel limitations
+
+The official outbound-only OpenAI tunnel client is compatible with the private
+MCP server, but user-managed Platform tunnel credentials and a supported ChatGPT
+workspace are still required. No remote user authentication is provided by the
+localhost Studio; do not proxy it. A service is not marketed as globally
+browser-accessible until independent OAuth and per-device authorization exist.

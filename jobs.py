@@ -1,7 +1,7 @@
 """Deterministic, model-free workspace jobs. Explicit opt-in; no shell or network calls."""
 from __future__ import annotations
 import datetime, json, os, pathlib, subprocess, sys, threading, uuid
-from core import APP, authorized_path
+from core import APP, authorized_path, load
 
 JOBS=APP/"jobs.jsonl"
 _LOCK=threading.Lock()
@@ -48,12 +48,21 @@ def run(recipe, workspace, cfg):
     _record({k:v for k,v in response.items() if k not in ("stdout","stderr")})
     return response
 
-def history(limit=20):
+def history(limit=20, cfg=None):
     if not JOBS.exists():return {"jobs":[]}
     limit=min(max(int(limit),1),100)
+    if cfg is None:
+        cfg=load()
     with JOBS.open(encoding="utf-8") as f:
         items=[json.loads(line) for line in f if line.strip()]
-    return {"jobs":items[-limit:]}
+    approved=[]
+    for item in items:
+        try:
+            authorized_path(item["workspace"],cfg)
+            approved.append(item)
+        except (PermissionError,KeyError,TypeError,ValueError):
+            continue
+    return {"jobs":approved[-limit:]}
 
 def recipes():
     return {"recipes":[{"name":n,"requires_test_execution":n=="python_tests"} for n in sorted(VALID)],

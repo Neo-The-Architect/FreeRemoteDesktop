@@ -25,7 +25,12 @@ jobs:
       - run: python test_fallback.py
       - run: python test_studio_http.py
       - run: python test_adapters.py
+      - run: python test_task_queue.py
+      - run: python test_task_studio_http.py
+      - run: python test_tunnel_install.py
+
       - run: python connect_chatgpt.py plan
       - run: python pack_mcpb.py
       - run: python test_bundle.py
       - run: python -m compileall -q .
+      - run: node --check studio.js

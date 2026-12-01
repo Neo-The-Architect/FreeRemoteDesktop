@@ -5,7 +5,7 @@
 <body>
 <div class="shell">
   <aside class="sidebar">
-    <div class="identity"><div class="logo">FR<span>D</span></div><div><strong>FreeRemoteDesktop</strong><small>Local Studio / 0.3</small></div></div>
+    <div class="identity"><div class="logo">FR<span>D</span></div><div><strong>FreeRemoteDesktop</strong><small>Local Studio / 0.4</small></div></div>
     <div class="section-label">WORKSPACE</div>
     <label class="field-label" for="workspace">Approved project path</label>
     <input id="workspace" placeholder="Select a project in your local permissions" spellcheck="false">
@@ -18,6 +18,12 @@
     <button class="recipe" id="browserBtn">Read approved URL<small>Browser permission required</small></button>
     <div class="section-label">ENGINEERING RECIPES</div>
     <div id="recipes" class="recipes"></div>
+    <div class="section-label">RESUMABLE LOCAL TASKS</div>
+    <label class="field-label" for="taskPrompt">Engineering objective</label>
+    <textarea id="taskPrompt" class="task-input" rows="3" maxlength="5000" placeholder="Describe a scoped task for your installed local model"></textarea>
+    <button class="recipe task-submit" id="queueAgent">Queue local model task<small>Runs locally; potentially needs your approval</small></button>
+    <div class="queueHeader"><span>Task activity</span><button class="quiet" id="refreshTasks">Refresh</button></div>
+    <div id="taskList" class="task-list" aria-live="polite"><p class="hint">No tasks queued yet.</p></div>
     <div class="sidebar-footer"><span class="dot"></span><span>Private localhost · No cloud relay</span></div>
   </aside>
   <main class="main">

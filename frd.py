@@ -24,7 +24,7 @@ def execute(argv=None):
         data={"mode":"offline","model_calls":0,"config":str(CONFIG),
               "roots":cfg["roots"],"jobs_enabled":cfg.get("allow_jobs",False)}
     elif args.command=="recipes": data=recipes()
-    elif args.command=="history": data=history()
+    elif args.command=="history": data=history(cfg=cfg)
     elif args.command=="run":data=run(args.recipe,args.workspace,cfg)
     elif args.command=="schedule":
         if not cfg.get("allow_jobs"):raise PermissionError("Jobs must be enabled locally")

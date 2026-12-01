@@ -41,3 +41,11 @@ When the agent's model quota is exhausted, the operator can run pre-approved
 local recipes with frd.py. A deterministic recipe does not think or change its
 plan; it executes exactly its known steps. Optionally a local Ollama model can
 continue reasoning using on-device resources and zero paid cloud-inference calls.
+
+## Durable handoff
+
+Call queue_list / queue_status for verified task status. A task may be queued
+through queue_submit only if locally enabled and supported by the MCP host.
+The local worker performs subsequent Ollama or deterministic steps; host-model
+usage is not bypassed. Never approve a model-proposed local write remotely.
+Use the local Studio or queue_cli.py approve command for one-time action approval.

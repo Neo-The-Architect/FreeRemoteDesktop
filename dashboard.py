@@ -33,7 +33,10 @@ class UI:
             ("allow_shell","Run approved commands","Only exact commands on your allowlist"),
             ("allow_screen","Capture desktop screenshots","May reveal private windows and notifications"),
             ("allow_gui","Click on desktop","Controls your mouse; keep someone supervising"),
-            ("allow_browser","Headless browser","Only approved HTTPS sites; requires Playwright")]
+            ("allow_browser","Headless browser","Only approved HTTPS sites; requires Playwright"),
+            ("allow_jobs","Deterministic jobs","Run approved local recipes with zero model calls"),
+            ("allow_test_execution","Execute project test code","Runs user-provided tests; trust the workspace"),
+            ("allow_local_agent","Offline local AI tasks","Allow the installed local Ollama model to read approved files")]
         for key,title,description in labels:
             state=tk.BooleanVar(value=bool(self.config.get(key,False)))
             self.flags[key]=state
